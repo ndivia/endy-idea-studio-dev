@@ -1,7 +1,4 @@
-# ENDY Idea Studio — Development Edition
-
-## 0.2.0-alpha.5 — Direction & Blocking (first pass)
-
-Automatic shot type, camera angle, count declaration, distinct screen positions, visibility, focal priority, and exclusion of unwanted additional entities. All textual output adapters include count and blocking, independent of detail. JSON includes structured direction. Collective population does not trigger a no-people instruction. Contextual detail edits recompute direction. Composition lock also preserves population to avoid changing blocking. This is text-based guidance, not spatial conditioning or a guarantee of generated image count. Geometry, occlusion, relative physical scale and complex relationships remain preliminary. Perchance integration disabled. Stable 0.1.0 untouched.
-
-Run `npm test` with Node.js.
+# ENDY Idea Studio — DEV
+## 0.2.0-alpha.6 — Visual architecture, first tranche
+Two workspaces: Idea Generator and Visual Director, shared SVG canvas, clickable format/framing/background/camera/light presets, editable colors, pointer drag/tap, keyboard arrow and nine-zone placement, zero to four neutral individual slots, collective entities. The narrative engine from alpha.5 is reused internally, but its appearances and character tags are not exported. The visual working state preserves unique slot identifiers. Simple backgrounds exclude contextual actions and narrative environment from the contribution without deleting the native narrative. Native Idea-only draft save/open is an interim format, NOT the universal ENDY Card protocol. No cross-editor transport, semantic interpretation, or Perchance integration. Scene library previews are schematic. Legacy granular controls and model-specific syntax adapters are not yet exposed in the new UI; alpha.5 remains in Git history at 90581148a641df3c740ad47a716bb905458d5a35. Stable 0.1.0 remains separate.
+Run npm test with Node.js. The SVG is a composition guide, not a generative image or precise spatial conditioning.
