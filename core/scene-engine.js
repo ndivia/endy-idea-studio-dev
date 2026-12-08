@@ -3,7 +3,7 @@ import {choose,weighted} from './randomizer.js';
 import {compatible} from './engine.js';
 import {TYPES,requestedTypes,fitsSlots,groupOptions,actionFor,coordinate} from './population.js';
 import {withDirection} from './direction.js';
-export const VERSION='0.2.0-alpha.5';
+export const VERSION='0.2.0-alpha.7';
 const clone=x=>JSON.parse(JSON.stringify(x));
 const pick=(seed,key,items)=>choose(fieldRandom(seed,key),items);
 const conflict=()=>{throw new Error('No compatible scene for these settings or locks. Change the selection or unlock the conflicting module.');};
@@ -12,7 +12,7 @@ export function familyOptions(data,sceneType='auto',genre='auto'){
 }
 export function generateScene(data,settings={},previous=null,locks=[]){
  const s={sceneType:'auto',genre:'auto',family:'auto',count:'auto',subjectType:'auto',population:'auto',counts:{},group:'none',complexity:65,seed:1,...settings};
- if(!['auto',...data.scenes.map(x=>x.id)].includes(s.sceneType)||!['auto',...data.worlds.map(w=>w.genre)].includes(s.genre)||!['auto',...data.worlds.map(w=>w.id)].includes(s.family)||!['auto','0','1','2','3','4'].includes(s.count)||!['auto',...TYPES].includes(s.subjectType)||!Number.isInteger(s.seed)||s.seed<0||s.seed>0xffffffff||!Number.isFinite(s.complexity))throw new Error('Invalid settings');
+ if(!['auto',...data.scenes.map(x=>x.id)].includes(s.sceneType)||!['auto',...data.worlds.map(w=>w.genre)].includes(s.genre)||!['auto',...data.worlds.map(w=>w.id)].includes(s.family)||!['auto','0','1','2','3','4','5'].includes(s.count)||!['auto',...TYPES].includes(s.subjectType)||!Number.isInteger(s.seed)||s.seed<0||s.seed>0xffffffff||!Number.isFinite(s.complexity))throw new Error('Invalid settings');
  if(!['auto','none','manual'].includes(s.population)||!['none','auto',...data.groups.map(g=>g.id)].includes(s.group))throw Error('Invalid population or collective');
  const slots=requestedTypes(s);
  const lock=new Set(previous?locks:[]),detail=Math.max(0,Math.min(100,s.complexity));
@@ -50,7 +50,7 @@ export function generateScene(data,settings={},previous=null,locks=[]){
   const eligible=slots===null?available:available.filter(x=>x.type===slots[i]);
   const unused=eligible.filter(x=>!subjects.some(y=>y.id===x.id)),x=field('subject.'+i,unused.length?unused:eligible);
   const action=actionFor(t,x,items=>field('action.'+i,items));
-  const position=count===1?'at the main focal point':['in the foreground','slightly behind the main subject','in the middle distance','to the side of the main group'][i];
+  const position=count===1?'at the main focal point':['in the foreground','slightly behind the main subject','in the middle distance','to the side of the main group','at the edge of the group'][i];
   subjects.push({instanceId:'subject_'+String(i+1).padStart(2,'0'),id:x.id,type:x.type,label:x.singular,appearance:field('appearance.'+i,x.outfits),action,position,tags:x.tags});
  }
  const relationships=preservePopulation?clone(previous.relationships??[]):coordinate(subjects,t,w,fieldRandom(s.seed,'relationship'));

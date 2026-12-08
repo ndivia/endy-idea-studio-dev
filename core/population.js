@@ -4,8 +4,8 @@ export function requestedTypes(s){
  if(s.population!=='manual')return null;
  const counts=s.counts;
  if(!counts||typeof counts!=='object'||Object.keys(counts).some(k=>!TYPES.includes(k)))throw Error('Invalid population');
- const slots=TYPES.flatMap(t=>{const n=counts[t]??0;if(!Number.isInteger(n)||n<0||n>4)throw Error('Invalid count');return Array(n).fill(t);});
- if(slots.length>4)throw Error('Maximum four individual subjects');
+ const slots=TYPES.flatMap(t=>{const n=counts[t]??0;if(!Number.isInteger(n)||n<0||n>5)throw Error('Invalid count');return Array(n).fill(t);});
+ if(slots.length>5)throw Error('Maximum five individual subjects');
  return slots;
 }
 export function fitsSlots(ss,slots){return slots===null||(ss.length===slots.length&&TYPES.every(t=>ss.filter(x=>x.type===t).length===slots.filter(x=>x===t).length));}

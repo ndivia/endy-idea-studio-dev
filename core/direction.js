@@ -1,16 +1,18 @@
 // Deterministic visual blocking; no image model or external dependencies.
-export const VERSION='0.2.0-alpha.5';
+export const VERSION='0.2.0-alpha.7';
 const names={human:['person','people'],animal:['animal','animals'],creature:['creature','creatures'],machine:['machine','machines'],vehicle:['vehicle','vehicles'],object:['featured object','featured objects']};
-const numbers=['zero','one','two','three','four'];
+const numbers=['zero','one','two','three','four','five'];
 const list=xs=>xs.length<2?xs.join(''):xs.length===2?xs.join(' and '):xs.slice(0,-1).join(', ')+', and '+xs.at(-1);
 const slots={
  1:[['center','at the center of the frame']],
  2:[['left','in the left third of the frame'],['right','in the right third of the frame']],
  3:[['left','in the left third of the frame'],['center','in the center of the frame'],['right','in the right third of the frame']],
- 4:[['far-left','on the far left of the frame'],['inner-left','left of center'],['inner-right','right of center'],['far-right','on the far right of the frame']]
+ 4:[['far-left','on the far left of the frame'],['inner-left','left of center'],['inner-right','right of center'],['far-right','on the far right of the frame']],
+ 5:[['far-left','on the far left of the frame'],['inner-left','left of center'],['center','at the center of the frame'],['inner-right','right of center'],['far-right','on the far right of the frame']]
 };
 function shot(scene){
  const n=scene.subjects.length, t=scene.sceneType, group=scene.group;
+ if(t==='portrait'&&n>=3)return 'group portrait, all subjects visible';
  if(t==='portrait')return n===2?'two-subject medium portrait, both faces and upper bodies visible':'single-subject medium portrait, face and upper body visible';
  if(t==='macro')return 'extreme close-up with a narrow plane of focus';
  if(t==='still-life')return 'close tabletop composition';

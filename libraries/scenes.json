@@ -3,7 +3,7 @@
     "id": "landscape",
     "label": "Landscape",
     "min": 0,
-    "max": 4,
+    "max": 5,
     "worlds": [
       "alpine",
       "fjord",
@@ -74,7 +74,7 @@
     "id": "scene",
     "label": "Narrative scene",
     "min": 1,
-    "max": 4,
+    "max": 5,
     "worlds": [
       "alpine",
       "fjord",
@@ -123,7 +123,7 @@
     "id": "portrait",
     "label": "Portrait",
     "min": 1,
-    "max": 2,
+    "max": 5,
     "worlds": [
       "alpine",
       "fjord",
@@ -179,7 +179,7 @@
     "id": "action",
     "label": "Action",
     "min": 1,
-    "max": 4,
+    "max": 5,
     "worlds": [
       "alpine",
       "fjord",
@@ -224,7 +224,7 @@
     "id": "everyday",
     "label": "Everyday life",
     "min": 1,
-    "max": 4,
+    "max": 5,
     "worlds": [
       "urban",
       "domestic",
@@ -258,7 +258,7 @@
     "id": "architecture",
     "label": "Architecture",
     "min": 0,
-    "max": 2,
+    "max": 5,
     "worlds": [
       "canyon-city",
       "forest-ruins",
