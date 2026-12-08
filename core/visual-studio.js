@@ -1,9 +1,9 @@
 // Native Idea-only working state. The universal ENDY Card envelope is intentionally not assumed.
-export const VERSION='0.2.0-alpha.7';
+export const VERSION='0.2.0-alpha.8';
 export const TYPES=['human','animal','creature','machine','vehicle','object'];
 export const LABELS={human:'person',animal:'animal',creature:'creature',machine:'machine',vehicle:'vehicle',object:'featured object'};
 export const RATIOS=['16:9','3:2','4:3','1:1','3:4','2:3','9:16'];
-export const FRAMES=[{id:'extreme-wide',name:'Extreme wide',size:22},{id:'wide',name:'Wide shot',size:42},{id:'full',name:'Full body',size:76},{id:'medium',name:'Medium shot',size:110},{id:'close',name:'Close-up',size:230}];
+export const FRAMES=[{id:'extreme-wide',name:'Extreme wide',size:18},{id:'wide',name:'Wide shot',size:32},{id:'full',name:'Full body',size:62},{id:'medium',name:'Medium shot',size:94},{id:'close',name:'Close-up',size:172}];
 export const CAMERAS=['Eye level','Low angle','High angle','Overhead'];
 export const LIGHTS=['Natural / unspecified','Front light','Left side light','Right side light','Top light','Backlight'];
 export const COLORS=[['Ivory','#eee6d4'],['Charcoal','#24272d'],['Warm beige','#d8c4aa'],['Slate blue','#8a9eb6'],['Sage green','#8caa99'],['Midnight blue','#273448'],['Rose','#d4a3b5'],['Terracotta','#b97c68'],['Lavender','#aaa0c2'],['White','#ffffff'],['Black','#101114'],['Burgundy','#692f40']];
@@ -26,12 +26,16 @@ const safeColor=c=>typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c);
 const text=(v,max=1000)=>typeof v==='string'&&v.length<=max;
 export function frameInfo(id){return FRAMES.find(f=>f.id===id)||FRAMES[2];}
 export function backgroundPreset(id){const p=BACKGROUNDS.find(x=>x.id===id);if(!p)throw Error('Unknown background');return copy(p);}
-function newSlot(id,type,x=50,frame='medium'){return {id:'S'+String(id).padStart(3,'0'),type,x,y:frame==='close'?36:frame==='medium'?39:50,size:frameInfo(frame).size,depth:'Foreground',action:''};}
+export function defaultSlotSize(frame,ratio,count=1){const [w,h]=ratio.split(':').map(Number),base=frameInfo(frame).size;return count<=1?base:Math.max(12,Math.min(base,Math.floor(80*w/h/(count*.58))));}
+export function defaultSlotY(size){return Math.min(97,Math.max(50,Math.round(30+size*.38)));}
+function newSlot(id,type,x=50,frame='medium',ratio='3:2',count=1){const size=defaultSlotSize(frame,ratio,count);return {id:'S'+String(id).padStart(3,'0'),type,x,y:defaultSlotY(size),size,depth:'Foreground',action:''};}
+function fitDefaults(before,after){const a=before.director,b=after.director,oldSize=defaultSlotSize(a.frame,a.ratio,a.slots.length),size=defaultSlotSize(b.frame,b.ratio,b.slots.length);for(const s of b.slots){const prev=a.slots.find(p=>p.id===s.id);if(prev&&prev.size===oldSize){s.size=size;if(prev.y===defaultSlotY(oldSize))s.y=defaultSlotY(size);}}return after;}
+export function setRatio(idea,ratio){if(!RATIOS.includes(ratio))throw Error('Unknown format');const n=copy(idea);n.director.ratio=ratio;return fitDefaults(idea,n);}
 export function createIdea(){return {version:1,nextId:2,narrative:{sceneType:null,family:null,seed:null,environment:[],trace:'',time:'',weather:'',sourceLight:''},director:{ratio:'3:2',frame:'medium',camera:'Eye level',light:'Natural / unspecified',background:backgroundPreset('diagonal'),slots:[newSlot(1,'human')],collective:null,relationships:[]}};}
-export function addSlot(idea,type='human'){if(!TYPES.includes(type))throw Error('Invalid slot type');const n=copy(idea);if(n.director.slots.length>=5)throw Error('Maximum five individual slots');const s=newSlot(n.nextId++,type,50,n.director.frame);const slots=n.director.slots;const candidates=[25,75,50,10,90,35,65,20,80];const distance=x=>slots.length?Math.min(...slots.map(p=>Math.abs(p.x-x))):100;s.x=candidates.reduce((best,x)=>distance(x)>distance(best)?x:best,50);slots.push(s);return n;}
-export function removeSlot(idea,id){const n=copy(idea);n.director.slots=n.director.slots.filter(s=>s.id!==id);n.director.relationships=n.director.relationships.filter(r=>!r.subjectIds.includes(id));return n;}
+export function addSlot(idea,type='human'){if(!TYPES.includes(type))throw Error('Invalid slot type');const n=copy(idea);if(n.director.slots.length>=5)throw Error('Maximum five individual slots');const s=newSlot(n.nextId++,type,50,n.director.frame,n.director.ratio,n.director.slots.length+1);const slots=n.director.slots;const candidates=[25,75,50,10,90,35,65,20,80];const distance=x=>slots.length?Math.min(...slots.map(p=>Math.abs(p.x-x))):100;s.x=candidates.reduce((best,x)=>distance(x)>distance(best)?x:best,50);slots.push(s);return fitDefaults(idea,n);}
+export function removeSlot(idea,id){const n=copy(idea);n.director.slots=n.director.slots.filter(s=>s.id!==id);n.director.relationships=n.director.relationships.filter(r=>!r.subjectIds.includes(id));return fitDefaults(idea,n);}
 export function updateSlot(idea,id,patch){const n=copy(idea),s=n.director.slots.find(s=>s.id===id);if(!s)throw Error('Unknown slot');if('x'in patch)s.x=clamp(Number(patch.x),0,100);if('y'in patch)s.y=clamp(Number(patch.y),0,100);if('size'in patch)s.size=clamp(Number(patch.size),12,260);if('depth'in patch)s.depth=patch.depth;if('action'in patch)s.action=String(patch.action).slice(0,240);if('type'in patch&&patch.type!==s.type){if(!TYPES.includes(patch.type))throw Error('Invalid slot type');s.type=patch.type;s.action='';n.director.relationships=n.director.relationships.filter(r=>!r.subjectIds.includes(id));}return validateIdea(n);}
-export function setFrame(idea,id){const n=copy(idea);if(!FRAMES.some(x=>x.id===id))throw Error('Unknown framing');n.director.frame=id;for(const s of n.director.slots){s.size=frameInfo(id).size;s.y=id==='close'?36:id==='medium'?39:50;}return n;}
+export function setFrame(idea,id){const n=copy(idea);if(!FRAMES.some(x=>x.id===id))throw Error('Unknown framing');n.director.frame=id;for(const s of n.director.slots){s.size=defaultSlotSize(id,n.director.ratio,n.director.slots.length);s.y=defaultSlotY(s.size);}return n;}
 export function setBackground(idea,id){const n=copy(idea);n.director.background=backgroundPreset(id);return n;}
 export function fromGenerated(idea,scene,preserve=false){
  const n=copy(idea),d=n.director,w=scene.world,a=scene.atmosphere;
@@ -39,7 +43,7 @@ export function fromGenerated(idea,scene,preserve=false){
  const frame=scene.sceneType==='portrait'?'medium':['landscape','architecture','cosmic','abstract'].includes(scene.sceneType)?'wide':['macro','still-life'].includes(scene.sceneType)?'close':'full';
  const oldSlots=[...d.slots],used=new Set(),ids={};const count=scene.subjects.length;
  d.background=backgroundPreset('environment');if(!preserve){d.ratio=RATIOS.includes(scene.composition.aspectRatio)?scene.composition.aspectRatio:'3:2';d.frame=frame;d.camera=/elevated|from above/i.test(scene.composition.framing)?'High angle':/low viewpoint/i.test(scene.composition.framing)?'Low angle':'Eye level';d.light='Natural / unspecified';}
- d.slots=scene.subjects.map((s,i)=>{const prev=preserve?oldSlots.find(p=>p.type===s.type&&!used.has(p.id)):null;let slot=prev?copy(prev):newSlot(n.nextId++,s.type,100*(i+.5)/count,d.frame);used.add(slot.id);ids[s.instanceId]=slot.id;slot.action=s.action??'';return slot;});
+ d.slots=scene.subjects.map((s,i)=>{const prev=preserve?oldSlots.find(p=>p.type===s.type&&!used.has(p.id)):null;let slot=prev?copy(prev):newSlot(n.nextId++,s.type,100*(i+.5)/count,d.frame,d.ratio,count);used.add(slot.id);ids[s.instanceId]=slot.id;slot.action=s.action??'';return slot;});
  d.relationships=(scene.relationships??[]).filter(r=>r.subjectIds.every(id=>ids[id])).map(r=>({type:r.type,subjectIds:r.subjectIds.map(id=>ids[id])}));
  for(const r of d.relationships)if(r.type==='beside-parked-vehicle'){const s=d.slots.find(s=>s.id===r.subjectIds[0]);s.action='standing';}
  d.collective=scene.group?{id:scene.group.id,type:scene.group.type,description:scene.group.description}:null;
@@ -74,7 +78,7 @@ export function compileIdea(idea){
  const count=counts.map(([t,v])=>number[v]+' '+(v===1?LABELS[t]:plural[t])).join(' and ');
  const lead=slots.length?(group?'Feature '+count+' as separate subjects in addition to the collective':'Exactly '+count+' visible'):group?'Only the specified collective; no separate individual subjects':'No individual subjects'+(env?'':' — background only');
  const lines=[d.ratio+' composition, '+frameInfo(d.frame).name.toLowerCase()+', '+d.camera.toLowerCase()+' viewpoint',lead];
- for(const s of slots){const scale=s.size<=30?'small in frame':s.size<=60?'moderate visual size':s.size<=95?'large and substantially visible':s.size<=160?'tightly framed':'extreme close framing';lines.push(s.id+' ('+LABELS[s.type]+'): '+positionText(s)+', '+s.depth.toLowerCase()+', '+scale+(env&&s.action?', '+s.action:''));}
+ for(const s of slots){const scale=s.size<=30?'small in frame':s.size<=60?'moderate visual size':s.size<=80?'large and substantially visible':s.size<=125?'tightly framed':'extreme close framing';lines.push(s.id+' ('+LABELS[s.type]+'): '+positionText(s)+', '+s.depth.toLowerCase()+', '+scale+(env&&s.action?', '+s.action:''));}
  if(env){for(const r of d.relationships){if(r.type==='beside-parked-vehicle')lines.push(r.subjectIds[0]+' stands beside '+r.subjectIds[1]+' (parked vehicle)');}if(group)lines.push(group.description);lines.push(n.environment.join(', '),n.trace,n.time,n.weather);}
  else lines.push(backgroundText(d.background));
  if(d.light!=='Natural / unspecified')lines.push('Main light: '+d.light.toLowerCase());else if(env)lines.push(n.sourceLight);
