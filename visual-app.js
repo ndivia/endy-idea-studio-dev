@@ -129,9 +129,9 @@ function initEnhance(){
    const x=opts(),id=scope.value==='action'?active:null;
    if(prepared&&prepared.signature!==signature(x,id))throw Error('The selected subject or options changed. Prepare again.');
    const next=applyEnhancedIdea(idea,x,result.value,id);
-   previous={before:idea,after:next};idea=next;render();status.textContent='Applied to current Idea. Check the prompt and canvas.';refresh();
+   previous={before:JSON.parse(JSON.stringify(idea)),afterSnapshot:JSON.stringify(next)};idea=next;render();status.textContent='Applied to current Idea. Check the prompt and canvas.';refresh();
  }catch(e){status.textContent=e.message;refresh();}};
- $('enhanceUndo').onclick=()=>{if(!previous)return;if(idea!==previous.after&&JSON.stringify(idea)!==JSON.stringify(previous.after)){status.textContent='The scene was edited after Apply. Undo is unavailable to avoid losing newer changes.';previous=null;refresh();return;}idea=previous.before;previous=null;active=idea.director.slots.some(s=>s.id===active)?active:idea.director.slots[0]?.id??null;render();status.textContent='Previous scene restored.';refresh();};
+ $('enhanceUndo').onclick=()=>{if(!previous)return;if(JSON.stringify(idea)!==previous.afterSnapshot){status.textContent='The scene was edited after Apply. Undo is unavailable to avoid losing newer changes.';previous=null;refresh();return;}idea=previous.before;previous=null;active=idea.director.slots.some(s=>s.id===active)?active:idea.director.slots[0]?.id??null;render();status.textContent='Previous scene restored.';refresh();};
  // Rendering may change the selected slot. Refresh only, never discard edits implicitly.
  panel.addEventListener('toggle',refresh);
  document.addEventListener('click',()=>{if(panel.open)refresh();});
