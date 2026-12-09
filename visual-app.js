@@ -121,12 +121,14 @@ function initEnhance(){
      prepared={signature:signature(x,id),id};
      $('enhanceTransfer').hidden=false;
      if(provider.available){
+       $('enhanceDiagnostics').open=false;
        const attempt=++epoch;busy=true;refresh();
        try{const response=await provider.generate(instruction.value,scope.value==='action'?240:1000);if(attempt!==epoch||prepared?.signature!==signature(opts(),scope.value==='action'?active:null))return;result.value=response;status.textContent='Description ready. Review or edit it, then Apply.';}
-       catch(e){if(attempt===epoch)status.textContent=e.message;}
+       catch(e){if(attempt===epoch){status.textContent=e.message;$('enhanceDiagnostics').open=true;}}
        finally{if(attempt===epoch){busy=false;refresh();}}
        return;
      }
+     $('enhanceDiagnostics').open=true;
      if(variation)result.value='';
      try{await navigator.clipboard.writeText(instruction.value);status.textContent='Instruction copied. Open Perchance, paste it into its instruction field, generate, and paste the English result below.';}
      catch{instruction.focus();instruction.select();status.textContent='Clipboard unavailable. The instruction is selected for manual copy.';}
