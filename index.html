@@ -1,6 +1,13 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>ENDY Idea Studio — Visual DEV</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="visual.css"></head>
-<body><header><div><div class="eyebrow">ENDY / CREATIVE TOOLS</div><h1>Idea Studio <span>DEV · 0.2.0-alpha.8</span></h1><p>Ideas first. Direct the image visually.</p></div><div id="status" role="status" class="status">Loading…</div></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>ENDY Idea Studio — Visual DEV</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="visual.css"><style id="endy-banner-layout">
+/* Shared ENDY banner mount — variant B. No asset, fixed ratio, or palette change until the common design is integrated. */
+.endy-banner[hidden]{display:none!important}
+.endy-banner:not([hidden]){display:block;flex:0 0 100%;width:100%;max-width:100%;min-width:0;box-sizing:border-box;--endy-banner-accent:var(--accent)}
+header:has(>.endy-banner:not([hidden])){flex-wrap:wrap}
+.endy-banner img,.endy-banner picture{display:block;max-width:100%;width:100%;height:auto}
+</style></head>
+<body><header><!-- Shared ENDY Visual Identity mount. Variant B: common approved portrait; studio accent inherited only when enabled. Keep hidden until shared assets and final layout are available. -->
+<div id="endy-banner" class="endy-banner" data-endy-variant="B" data-studio="idea" hidden></div><div><div class="eyebrow">ENDY / CREATIVE TOOLS</div><h1>Idea Studio <span>DEV · 0.2.0-alpha.8</span></h1><p>Ideas first. Direct the image visually.</p></div><div id="status" role="status" class="status">Loading…</div></header>
 <nav class="studio-tabs" aria-label="Studio workspace"><button id="tabIdea" aria-pressed="false">✦ Idea Generator</button><button id="tabDirector" aria-pressed="true">▣ Visual Director</button></nav>
 <main class="visual-layout">
 <section class="panel stage"><div class="stage-head"><div><div class="eyebrow">LIVE COMPOSITION</div><h2>Preview</h2></div><label class="check"><input id="grid" type="checkbox" checked> Grid</label></div>
