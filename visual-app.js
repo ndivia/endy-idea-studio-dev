@@ -68,7 +68,7 @@ $('randomColors').onclick=()=>{const i=Math.floor(Math.random()*COLORS.length),j
 function tab(which){$('ideaPane').hidden=which!=='idea';$('directorPane').hidden=which!=='director';$('tabIdea').setAttribute('aria-pressed',String(which==='idea'));$('tabDirector').setAttribute('aria-pressed',String(which==='director'));}
 $('tabIdea').onclick=()=>tab('idea');$('tabDirector').onclick=$('toDirector').onclick=()=>tab('director');
 const worldLabel=w=>w.label||w.id.replaceAll('-',' ').replace(/^./,x=>x.toUpperCase());
-const worldImage=id=>'assets/previews/worlds/'+id+'.svg';
+const worldImage=id=>new URL('assets/previews/worlds/'+id+'.svg',import.meta.url).href;
 function worldSelection(){if(!data)return;const id=$('family').value,w=data.worlds.find(x=>x.id===id);$('familyValue').textContent=w?worldLabel(w):'Random';selection('worldGallery',id);}
 function renderWorldReference(){if(!data)return;const w=data.worlds.find(x=>x.id===idea.narrative.family),visible=!!w&&idea.director.background.kind==='environment';$('worldReference').hidden=!visible;if(visible){$('worldReferenceImage').src=worldImage(w.id);$('worldReferenceImage').alt=worldLabel(w);$('worldReferenceTitle').textContent=worldLabel(w);}}
 function syncFamilies(){if(!data)return;const current=$('family').value,list=familyOptions(data,$('mode').value,'auto');$('family').replaceChildren(new Option('Random / compatible worlds','auto'),...list.map(w=>new Option(worldLabel(w),w.id)));$('family').value=list.some(w=>w.id===current)?current:'auto';const choices=[{id:'auto',label:'Random / compatible'},...list];$('worldGallery').replaceChildren(...choices.map(w=>{const b=button('',()=>{$('family').value=w.id;worldSelection();$('worldGallery').closest('details').open=false;});b.dataset.key=w.id;b.setAttribute('aria-label',worldLabel(w));if(w.id==='auto'){const x=document.createElement('span');x.className='random-world';x.textContent='✦';b.append(x);}else{const img=document.createElement('img');img.src=worldImage(w.id);img.alt='';img.loading='lazy';img.width=120;img.height=80;img.onerror=()=>{img.hidden=true;b.classList.add('missing-preview');};b.append(img);}const label=document.createElement('span');label.textContent=worldLabel(w);b.append(label);return b;}));worldSelection();renderWorldReference();}
@@ -89,8 +89,9 @@ function initEnhance(){
  for(const d of ENHANCE_DETAILS)detail.append(new Option(d,d));
  detail.value='Standard';
  let prepared=null,previous=null,busy=false,epoch=0;
- let provider;try{provider=createEnhanceProvider({mount:$('enhanceHost'),onStatus:s=>status.textContent=s});}catch{provider={available:false,cancel:()=>{},generate:()=>Promise.reject(Error('Invalid provider configuration.'))};}
- $('enhanceProviderNote').textContent=provider.available?'Perchance receives your instruction when you click Enhance.':'Automatic connection is not configured yet. Manual generation remains available.';
+ let provider;try{provider=createEnhanceProvider({onStatus:s=>status.textContent=s});}catch{provider={available:false,cancel:()=>{},generate:()=>Promise.reject(Error('Invalid provider configuration.'))};}
+ $('enhanceProviderNote').textContent=provider.available?'Native Perchance text engine. Review the generated description before Apply.':'Automatic AI is available in the native Perchance edition. This standalone edition retains manual generation.';
+ const nativeLink=$('enhanceNativeLink');if(nativeLink)nativeLink.hidden=provider.available;
  $('enhancePrepare').textContent=provider.available?'✦ Enhance':'✦ Prepare enhancement';
  const opts=()=>({scope:scope.value,input:input.value,genre:genre.value,detail:detail.value,subjectType:idea.director.slots.find(s=>s.id===active)?.type});
  const signature=(x,id)=>JSON.stringify([x,id]);
