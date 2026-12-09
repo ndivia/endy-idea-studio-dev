@@ -1,4 +1,5 @@
 import {loadData} from './core/loader.js';
+import {createEnhanceProvider} from './core/enhance-provider.js';
 import {generateScene,familyOptions} from './core/scene-engine.js';
 import {randomSeed} from './core/randomizer.js';
 import {VERSION,TYPES,LABELS,RATIOS,FRAMES,CAMERAS,LIGHTS,COLORS,BACKGROUNDS,createIdea,addSlot,removeSlot,updateSlot,setFrame,setRatio,defaultSlotY,setBackground,fromGenerated,compileIdea,serializeIdea,parseIdea,ENHANCE_SCOPES,ENHANCE_GENRES,ENHANCE_DETAILS,buildEnhanceInstruction,applyEnhancedIdea} from './core/visual-studio.js';
@@ -87,21 +88,27 @@ function initEnhance(){
  for(const g of ENHANCE_GENRES)genre.append(new Option(g,g));
  for(const d of ENHANCE_DETAILS)detail.append(new Option(d,d));
  detail.value='Standard';
- let prepared=null,previous=null;
+ let prepared=null,previous=null,busy=false,epoch=0;
+ let provider;try{provider=createEnhanceProvider({mount:$('enhanceHost'),onStatus:s=>status.textContent=s});}catch{provider={available:false,cancel:()=>{},generate:()=>Promise.reject(Error('Invalid provider configuration.'))};}
+ $('enhanceProviderNote').textContent=provider.available?'Perchance receives your instruction when you click Enhance.':'Automatic connection is not configured yet. Manual generation remains available.';
+ $('enhancePrepare').textContent=provider.available?'✦ Enhance':'✦ Prepare enhancement';
  const opts=()=>({scope:scope.value,input:input.value,genre:genre.value,detail:detail.value,subjectType:idea.director.slots.find(s=>s.id===active)?.type});
  const signature=(x,id)=>JSON.stringify([x,id]);
  function refresh(){
    const selected=ENHANCE_SCOPES.find(s=>s.id===scope.value),isAction=selected?.target==='action';
    const current=opts(),targetId=isAction?active:null;
+   if(busy&&prepared&&prepared.signature!==signature(current,targetId)){epoch++;provider.cancel('Selection changed.');busy=false;status.textContent='Selection changed. Generate again.';}
    const max=isAction?240:1000;result.maxLength=max;
    $('enhanceLength').textContent=result.value.length+' / '+max;
-   $('enhancePrepare').disabled=!input.value.trim()||(isAction&&!current.subjectType);
+   $('enhancePrepare').disabled=busy||!input.value.trim()||(isAction&&!current.subjectType);
    $('enhanceRegenerate').disabled=$('enhancePrepare').disabled;
-   $('enhanceApply').disabled=!result.value.trim()||result.value.trim().length>max||!input.value.trim()||(isAction&&!current.subjectType)||!!(prepared&&prepared.signature!==signature(current,targetId));
+   $('enhanceCancel').hidden=!busy;
+   $('enhanceApply').disabled=busy||!result.value.trim()||result.value.trim().length>max||!input.value.trim()||(isAction&&!current.subjectType)||!!(prepared&&prepared.signature!==signature(current,targetId));
    $('enhanceUndo').hidden=!previous;
    $('enhanceTarget').textContent=isAction?(active?'Selected subject: '+active:'Select a subject in the canvas first.'):'Only the selected creative scope is replaced.';
  }
  function invalidate(){
+   epoch++;if(busy){provider.cancel('Options changed.');busy=false;}
    if(prepared){prepared=null;instruction.value='';$('enhanceTransfer').hidden=true;}
    // Prevent a result from a previous scope/input being applied by accident.
    if(result.value){result.value='';status.textContent='Options changed. Prepare or paste a new description.';}
@@ -113,6 +120,13 @@ function initEnhance(){
      instruction.value=buildEnhanceInstruction(x,variation);
      prepared={signature:signature(x,id),id};
      $('enhanceTransfer').hidden=false;
+     if(provider.available){
+       const attempt=++epoch;busy=true;refresh();
+       try{const response=await provider.generate(instruction.value,scope.value==='action'?240:1000);if(attempt!==epoch||prepared?.signature!==signature(opts(),scope.value==='action'?active:null))return;result.value=response;status.textContent='Description ready. Review or edit it, then Apply.';}
+       catch(e){if(attempt===epoch)status.textContent=e.message;}
+       finally{if(attempt===epoch){busy=false;refresh();}}
+       return;
+     }
      if(variation)result.value='';
      try{await navigator.clipboard.writeText(instruction.value);status.textContent='Instruction copied. Open Perchance, paste it into its instruction field, generate, and paste the English result below.';}
      catch{instruction.focus();instruction.select();status.textContent='Clipboard unavailable. The instruction is selected for manual copy.';}
@@ -124,6 +138,7 @@ function initEnhance(){
  result.addEventListener('input',refresh);
  $('enhancePrepare').onclick=()=>prepare(false);
  $('enhanceRegenerate').onclick=()=>prepare(true);
+ $('enhanceCancel').onclick=()=>{epoch++;provider.cancel();busy=false;status.textContent='Generation cancelled. Existing description retained.';refresh();};
  $('enhanceCopyInstruction').onclick=async()=>{try{await navigator.clipboard.writeText(instruction.value);status.textContent='Instruction copied.';}catch{instruction.focus();instruction.select();status.textContent='Instruction selected.';}};
  $('enhanceApply').onclick=()=>{try{
    const x=opts(),id=scope.value==='action'?active:null;
