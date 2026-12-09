@@ -17,7 +17,11 @@ export function createEnhanceProvider({onStatus=()=>{},timeoutMs=120000}={}){
   const popup=window.open(HOST_URL,'endyEnhance_'+id,'popup,width=460,height=300');
   if(!popup)return Promise.reject(Error('Perchance service window blocked. Allow popups for Idea Studio or use manual fallback.'));
   return new Promise((resolve,reject)=>{
-   let done=false,sent=false,seen=false,interval=null,timeout=null;
+   let done=false,sent=false,seen=false,interval=null,timeout=null,peer=null;
+   // Perchance may wrap the actual generator in a child frame. Browser permits
+   // WindowProxy frame enumeration across origins; only the configured origin is contacted.
+   function belongs(source){try{return !!source&&(source===popup||source.top===popup);}catch{return false;}}
+   function candidates(){const list=[popup];try{for(let i=0;i<Math.min(popup.frames.length,16);i++)list.push(popup.frames[i]);}catch{}return list;}
    const finish=(error,value)=>{
     if(done)return;done=true;clearInterval(interval);clearTimeout(timeout);
     window.removeEventListener('message',receive);active=null;
@@ -27,13 +31,13 @@ export function createEnhanceProvider({onStatus=()=>{},timeoutMs=120000}={}){
    };
    function receive(e){
     const d=e.data;
-    if(done||e.source!==popup||e.origin!==HOST_ORIGIN||!d||d.protocol!==PROTOCOL||d.id!==id)return;
+    if(done||!belongs(e.source)||(peer&&e.source!==peer)||e.origin!==HOST_ORIGIN||!d||d.protocol!==PROTOCOL||d.id!==id)return;
     if(d.type==='boot'&&!sent){
      if(!seen){seen=true;onStatus('Connected to Perchance; waiting for AI Text Plugin…');}
     }else if(d.type==='ready'&&!sent){
-     sent=true;clearTimeout(timeout);onStatus('Generating with Perchance…');
+     peer=e.source;sent=true;clearTimeout(timeout);onStatus('Generating with Perchance…');
      timeout=setTimeout(()=>finish(Error('Generation timed out. Use manual fallback or try again.')),timeoutMs);
-     try{popup.postMessage({protocol:PROTOCOL,type:'generate',id,instruction,max},HOST_ORIGIN);}catch{finish(Error('Could not send request to Perchance.'));}
+     try{peer.postMessage({protocol:PROTOCOL,type:'generate',id,instruction,max},HOST_ORIGIN);}catch{finish(Error('Could not send request to Perchance.'));}
     }else if(d.type==='result'&&sent){
      const result=typeof d.text==='string'?d.text.trim():'';
      if(!result||result.length>max){finish(Error('Empty or oversized response. Existing description retained.'));return;}
@@ -45,12 +49,12 @@ export function createEnhanceProvider({onStatus=()=>{},timeoutMs=120000}={}){
    function tick(){
     try{
      if(popup.closed){finish(Error('Perchance service window closed before returning a result.'));return;}
-     if(!sent)popup.postMessage({protocol:PROTOCOL,type:'ping',id},HOST_ORIGIN);
+     if(!sent)for(const candidate of candidates()){try{candidate.postMessage({protocol:PROTOCOL,type:'ping',id},HOST_ORIGIN);}catch{}}
     }catch{finish(Error('Perchance service connection unavailable.'));}
    }
    active=finish;window.addEventListener('message',receive);
-   onStatus('Connecting to Perchance…');
-   timeout=setTimeout(()=>finish(Error(seen?'Perchance connected, but AI Text Plugin is not ready. Inspect the open service window.':'No reply from Perchance host. Inspect the open service window for its address and diagnostic status.')),25000);
+   onStatus('Connecting to Perchance · diagnostic 3…');
+   timeout=setTimeout(()=>finish(Error(seen?'Perchance connected, but AI Text Plugin is not ready. Inspect the open service window.':'Diagnostic 3: no reply from Perchance. Check host version, top opener and accepted requests.')),25000);
    interval=setInterval(tick,600);
   });
  }
