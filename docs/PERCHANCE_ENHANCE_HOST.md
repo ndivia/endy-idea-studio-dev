@@ -1,6 +1,6 @@
-# ENDY Idea Enhance — text service popup (DEV trial)
+# ENDY Idea Enhance — diagnostic 2 (DEV)
 
-GitHub Pages is the single Idea Studio workspace. Perchance runs only the native text plugin. No UI loader, nested iframe, creative state, Card or Studio Bridge integration. The popup opens from the user's Enhance click and returns just the requested description. The client closes the popup after a validated result, error or cancellation. Closing the window does not guarantee cancellation on the AI server.
+Single GitHub Idea workspace, text-only native Perchance service popup. On failure the popup remains open for inspection. The host reports its actual URL, opener presence, plugin readiness and accepted ping count; boot is sent only to the exact trusted opener/origin. A reply is required before any creative text is sent. No shared Studio Bridge changes.
 
 ## Lists
 
@@ -9,45 +9,112 @@ title = ENDY Idea Enhance Host
 ai = {import:ai-text-plugin}
 ~~~
 
-## HTML — replace the entire existing HTML
+## HTML — copy ONLY this block into the HTML panel
 
 ~~~html
-<div style="font:14px system-ui;padding:20px;color:#d9b477;background:#101318"><strong>ENDY · Text service</strong><p id="endyHostStatus" role="status">Starting…</p></div>
+<div style="font:14px system-ui;padding:16px">
+  <h3>ENDY Text Service — diagnostic 2</h3>
+  <p id="hostState">HTML loaded; JavaScript not started.</p>
+  <p>Origin: <span id="hostOrigin">—</span></p>
+  <p>Opener: <span id="hostOpener">—</span></p>
+  <p>AI plugin: <span id="hostAI">—</span></p>
+  <p>Requests received: <span id="hostPings">0</span></p>
+  <button id="hostTest" type="button">Test AI</button>
+  <pre id="hostResult" style="white-space:pre-wrap"></pre>
+</div>
 <script>
-(() => {
- const ORIGIN='https://ndivia.github.io',PROTOCOL='endy.enhance/1';
- const status=document.getElementById('endyHostStatus');
- let busy=false;
- function engine(){
-  if(typeof root!=='undefined'&&typeof root.ai==='function')return options=>root.ai(options);
-  if(typeof ai==='function')return options=>ai(options);
+var allowedOrigin = "https://ndivia.github.io";
+var protocol = "endy.enhance/1";
+var busy = false;
+var pings = 0;
+var state = document.getElementById("hostState");
+
+document.getElementById("hostOrigin").textContent = location.href;
+document.getElementById("hostOpener").textContent = window.opener ? "YES" : "NO";
+state.textContent = "JavaScript running";
+
+function nativeAI() {
+  if (typeof root !== "undefined" && typeof root.ai === "function") {
+    return options => root.ai(options);
+  }
+  if (typeof ai === "function") {
+    return options => ai(options);
+  }
   return null;
- }
- function send(target,type,id,extra={}){target.postMessage({protocol:PROTOCOL,type,id,...extra},ORIGIN);}
- status.textContent=window.opener?'Waiting for Idea Studio…':'Open Idea Studio and click Enhance.';
- window.addEventListener('message',async event=>{
-  const d=event.data,target=window.opener;
-  if(!target||event.source!==target||event.origin!==ORIGIN||!d||d.protocol!==PROTOCOL||typeof d.id!=='string'||!/^[a-f0-9-]{36}$/i.test(d.id))return;
-  if(d.type==='ping'){if(engine()&&!busy)send(target,'ready',d.id);return;}
-  if(d.type!=='generate')return;
-  const native=engine();
-  if(!native||busy||typeof d.instruction!=='string'||!d.instruction.trim()||d.instruction.length>6000||![240,1000].includes(d.max)){send(target,'error',d.id);return;}
-  busy=true;status.textContent='Generating description…';
-  try{
-   const response=await native({instruction:()=>d.instruction});
-   if(response?.stopReason==='error')throw Error('AI generation failed');
-   const text=typeof response==='string'?response:response?.generatedText??response?.text??'';
-   if(typeof text!=='string'||!text.trim()||text.trim().length>d.max)throw Error('Empty or oversized response');
-   status.textContent='Returning description to Idea Studio…';
-   send(target,'result',d.id,{text:text.trim()});
-   // The opener closes the popup after validating the result.
-  }catch(e){status.textContent='Generation unsuccessful: '+(e?.message||'Unknown error');send(target,'error',d.id);}
-  finally{busy=false;}
- });
-})();
+}
+
+function checkPlugin() {
+  var available = !!nativeAI();
+  document.getElementById("hostAI").textContent = available ? "READY" : "WAITING";
+  return available;
+}
+
+async function generateText(instruction) {
+  var engine = nativeAI();
+  if (!engine) throw new Error("AI Text Plugin unavailable");
+  var response = await engine({instruction: () => instruction});
+  if (response?.stopReason === "error") throw new Error("AI generation failed");
+  var text = typeof response === "string" ? response : response?.generatedText ?? response?.text ?? "";
+  if (typeof text !== "string" || !text.trim()) throw new Error("Empty AI response");
+  return text.trim();
+}
+
+function send(target, type, id, extra) {
+  target.postMessage(Object.assign({protocol:protocol,type:type,id:id},extra || {}),allowedOrigin);
+}
+
+window.addEventListener("message", async function(event) {
+  var d = event.data;
+  if (!window.opener || event.source !== window.opener ||
+      event.origin !== allowedOrigin || !d ||
+      d.protocol !== protocol || typeof d.id !== "string" ||
+      !/^[a-f0-9-]{36}$/i.test(d.id)) return;
+
+  if (d.type === "ping") {
+    pings++;
+    document.getElementById("hostPings").textContent = pings;
+    if (!busy) state.textContent = "Idea Studio connected";
+    send(event.source,"boot",d.id);
+    if (checkPlugin() && !busy) send(event.source,"ready",d.id);
+    return;
+  }
+
+  if (d.type !== "generate") return;
+  if (busy || typeof d.instruction !== "string" || !d.instruction.trim() ||
+      d.instruction.length > 6000 || (d.max !== 240 && d.max !== 1000)) {
+    send(event.source,"error",d.id);
+    return;
+  }
+
+  busy = true;
+  state.textContent = "Generating...";
+  try {
+    var text = await generateText(d.instruction);
+    document.getElementById("hostResult").textContent = text;
+    if (text.length > d.max) throw new Error("Response too long");
+    state.textContent = "Returning description";
+    send(event.source,"result",d.id,{text:text});
+  } catch (e) {
+    state.textContent = "Error: " + e.message;
+    send(event.source,"error",d.id);
+  } finally { busy = false; }
+});
+
+document.getElementById("hostTest").onclick = async function() {
+  if (busy) return;
+  busy = true;
+  state.textContent = "Testing native AI...";
+  try {
+    document.getElementById("hostResult").textContent = await generateText("Describe a coastal harbor in 40 English words, using visual details only.");
+    state.textContent = "Native AI test completed";
+  } catch (e) { state.textContent = "Error: " + e.message; }
+  finally { busy = false; }
+};
+checkPlugin();
+setInterval(checkPlugin, 500);
 </script>
 ~~~
 
-## Browser acceptance
+## Test
 
-Save the generator. Open https://ndivia.github.io/endy-idea-studio-dev/ and refresh. Click Enhance with a simple idea. Confirm the popup opens at the exact observed frame origin, retains window.opener, the native plugin generates, and the result arrives in the existing result textarea. Verify Alternative and Apply. If the direct frame URL redirects, the origin changes or the opener is severed, stop and inspect the actual behavior; do not broaden trust or bypass service restrictions. The manual fallback is retained. The standalone Perchance plugin has worked; this popup integration has not yet been verified in a real browser.
+Save; first open the Perchance generator outside edit mode. Confirm JavaScript running and AI READY. Opener NO is normal when opened directly. Test AI optionally. Then open the GitHub DEV workspace, refresh, click Enhance. Inspect the service popup if the request times out. Report its actual URL, opener, AI and requests received. Do not broaden origin trust. A zero count can indicate wrong origin, wrong window, failure to initialize or missing opener. Browser testing remains pending.
