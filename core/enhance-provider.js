@@ -1,6 +1,7 @@
 // Optional native text provider; not the shared ENDY Studio Bridge.
-// Activate only with the verified, published Perchance generator frame URL.
-export const HOST_URL=null;
+// DEV trial: actual frame URL reported after a successful native AI test.
+// Live cross-origin embedding and stability across reloads still need browser verification.
+export const HOST_URL='https://815aefcc523f3cbdfe2ccbbc1c4f1134.perchance.org/endy-idea-enhance-host';
 const PROTOCOL='endy.enhance/1';
 export function hostConfig(url=HOST_URL){
  if(!url)return null;
