@@ -1,7 +1,7 @@
 import {loadData} from './core/loader.js';
 import {generateScene,familyOptions} from './core/scene-engine.js';
 import {randomSeed} from './core/randomizer.js';
-import {VERSION,TYPES,LABELS,RATIOS,FRAMES,CAMERAS,LIGHTS,COLORS,BACKGROUNDS,createIdea,addSlot,removeSlot,updateSlot,setFrame,setRatio,defaultSlotY,setBackground,fromGenerated,compileIdea,serializeIdea,parseIdea} from './core/visual-studio.js';
+import {VERSION,TYPES,LABELS,RATIOS,FRAMES,CAMERAS,LIGHTS,COLORS,BACKGROUNDS,createIdea,addSlot,removeSlot,updateSlot,setFrame,setRatio,defaultSlotY,setBackground,fromGenerated,compileIdea,serializeIdea,parseIdea,ENHANCE_SCOPES,ENHANCE_GENRES,ENHANCE_DETAILS,buildEnhanceInstruction,applyEnhancedIdea} from './core/visual-studio.js';
 const $=id=>document.getElementById(id);
 let data,idea=createIdea(),active=idea.director.slots[0].id,drag=null;
 const svg=$('canvas'),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -78,3 +78,63 @@ $('save').onclick=()=>action(()=>{const url=URL.createObjectURL(new Blob([serial
 $('load').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const file=$('file').files[0];if(!file)return;if(file.size>500000)throw Error('Draft too large');const next=parseIdea(await file.text());idea=next;active=idea.director.slots[0]?.id??null;render();notify('');$('feedback').textContent='Native Idea draft restored.';}catch(e){notify(e.message);}finally{$('file').value='';}};
 buildPresets();for(const section of document.querySelectorAll('.preset-section'))section.addEventListener('toggle',()=>{if(section.open)for(const other of document.querySelectorAll('.preset-section'))if(other!==section)other.open=false;});render();
 try{data=await loadData();for(const t of data.scenes)$('mode').append(new Option(t.label,t.id));for(const g of data.groups)$('group').append(new Option(g.label,g.id));syncFamilies();$('generate').disabled=false;$('status').textContent='Ready · '+VERSION;}catch(e){$('status').textContent='Visual Director ready';notify('Narrative libraries unavailable: '+e.message);}
+
+/* Enhancement preview — no external request or shared Bridge. */
+function initEnhance(){
+ const panel=$('enhancePanel');if(!panel)return; // safe during a staggered deployment
+ const scope=$('enhanceScope'),input=$('enhanceInput'),result=$('enhanceResult'),genre=$('enhanceGenre'),detail=$('enhanceDetail'),instruction=$('enhanceInstruction'),status=$('enhanceStatus');
+ for(const s of ENHANCE_SCOPES)scope.append(new Option(s.label,s.id));
+ for(const g of ENHANCE_GENRES)genre.append(new Option(g,g));
+ for(const d of ENHANCE_DETAILS)detail.append(new Option(d,d));
+ detail.value='Standard';
+ let prepared=null,previous=null;
+ const opts=()=>({scope:scope.value,input:input.value,genre:genre.value,detail:detail.value,subjectType:idea.director.slots.find(s=>s.id===active)?.type});
+ const signature=(x,id)=>JSON.stringify([x,id]);
+ function refresh(){
+   const selected=ENHANCE_SCOPES.find(s=>s.id===scope.value),isAction=selected?.target==='action';
+   const current=opts(),targetId=isAction?active:null;
+   const max=isAction?240:1000;result.maxLength=max;
+   $('enhanceLength').textContent=result.value.length+' / '+max;
+   $('enhancePrepare').disabled=!input.value.trim()||(isAction&&!current.subjectType);
+   $('enhanceRegenerate').disabled=$('enhancePrepare').disabled;
+   $('enhanceApply').disabled=!result.value.trim()||result.value.trim().length>max||!input.value.trim()||(isAction&&!current.subjectType)||!!(prepared&&prepared.signature!==signature(current,targetId));
+   $('enhanceUndo').hidden=!previous;
+   $('enhanceTarget').textContent=isAction?(active?'Selected subject: '+active:'Select a subject in the canvas first.'):'Only the selected creative scope is replaced.';
+ }
+ function invalidate(){
+   if(prepared){prepared=null;instruction.value='';$('enhanceTransfer').hidden=true;}
+   // Prevent a result from a previous scope/input being applied by accident.
+   if(result.value){result.value='';status.textContent='Options changed. Prepare or paste a new description.';}
+   refresh();
+ }
+ async function prepare(variation){
+   try{
+     const x=opts(),id=scope.value==='action'?active:null;
+     instruction.value=buildEnhanceInstruction(x,variation);
+     prepared={signature:signature(x,id),id};
+     $('enhanceTransfer').hidden=false;
+     if(variation)result.value='';
+     try{await navigator.clipboard.writeText(instruction.value);status.textContent='Instruction copied. Open Perchance, paste it into its instruction field, generate, and paste the English result below.';}
+     catch{instruction.focus();instruction.select();status.textContent='Clipboard unavailable. The instruction is selected for manual copy.';}
+     refresh();
+   }catch(e){status.textContent=e.message;refresh();}
+ }
+ for(const el of [scope,genre,detail])el.addEventListener('change',invalidate);
+ input.addEventListener('input',invalidate);
+ result.addEventListener('input',refresh);
+ $('enhancePrepare').onclick=()=>prepare(false);
+ $('enhanceRegenerate').onclick=()=>prepare(true);
+ $('enhanceCopyInstruction').onclick=async()=>{try{await navigator.clipboard.writeText(instruction.value);status.textContent='Instruction copied.';}catch{instruction.focus();instruction.select();status.textContent='Instruction selected.';}};
+ $('enhanceApply').onclick=()=>{try{
+   const x=opts(),id=scope.value==='action'?active:null;
+   if(prepared&&prepared.signature!==signature(x,id))throw Error('The selected subject or options changed. Prepare again.');
+   const next=applyEnhancedIdea(idea,x,result.value,id);
+   previous={before:idea,after:next};idea=next;render();status.textContent='Applied to current Idea. Check the prompt and canvas.';refresh();
+ }catch(e){status.textContent=e.message;refresh();}};
+ $('enhanceUndo').onclick=()=>{if(!previous)return;if(idea!==previous.after&&JSON.stringify(idea)!==JSON.stringify(previous.after)){status.textContent='The scene was edited after Apply. Undo is unavailable to avoid losing newer changes.';previous=null;refresh();return;}idea=previous.before;previous=null;active=idea.director.slots.some(s=>s.id===active)?active:idea.director.slots[0]?.id??null;render();status.textContent='Previous scene restored.';refresh();};
+ // Rendering may change the selected slot. Refresh only, never discard edits implicitly.
+ panel.addEventListener('toggle',refresh);
+ document.addEventListener('click',()=>{if(panel.open)refresh();});
+ refresh();
+}
+initEnhance();
