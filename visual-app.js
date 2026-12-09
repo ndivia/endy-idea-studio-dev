@@ -90,8 +90,7 @@ function initEnhance(){
  detail.value='Standard';
  let prepared=null,previous=null,busy=false,epoch=0;
  let provider;try{provider=createEnhanceProvider({onStatus:s=>status.textContent=s});}catch{provider={available:false,cancel:()=>{},generate:()=>Promise.reject(Error('Invalid provider configuration.'))};}
- $('enhanceProviderNote').textContent=provider.available?'Native Perchance text engine. Review the generated description before Apply.':'Automatic AI is available in the native Perchance edition. This standalone edition retains manual generation.';
- const nativeLink=$('enhanceNativeLink');if(nativeLink)nativeLink.hidden=provider.available;
+ $('enhanceProviderNote').textContent=provider.available?'Perchance opens a small service window and returns the description here. Review it before Apply.':'Manual generation remains available.';
  $('enhancePrepare').textContent=provider.available?'✦ Enhance':'✦ Prepare enhancement';
  const opts=()=>({scope:scope.value,input:input.value,genre:genre.value,detail:detail.value,subjectType:idea.director.slots.find(s=>s.id===active)?.type});
  const signature=(x,id)=>JSON.stringify([x,id]);
