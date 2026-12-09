@@ -1,5 +1,5 @@
 import {loadData} from './core/loader.js';
-import {createEnhanceProvider} from './core/enhance-provider.js';
+import {createEnhanceProvider} from './core/enhance-provider.js?v=diag3';
 import {generateScene,familyOptions} from './core/scene-engine.js';
 import {randomSeed} from './core/randomizer.js';
 import {VERSION,TYPES,LABELS,RATIOS,FRAMES,CAMERAS,LIGHTS,COLORS,BACKGROUNDS,createIdea,addSlot,removeSlot,updateSlot,setFrame,setRatio,defaultSlotY,setBackground,fromGenerated,compileIdea,serializeIdea,parseIdea,ENHANCE_SCOPES,ENHANCE_GENRES,ENHANCE_DETAILS,buildEnhanceInstruction,applyEnhancedIdea} from './core/visual-studio.js';
