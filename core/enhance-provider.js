@@ -21,7 +21,7 @@ export function createEnhanceProvider({mount,config=hostConfig(),onStatus=()=>{}
   if(typeof instruction!=='string'||!instruction.trim()||instruction.length>6000||![240,1000].includes(max))return Promise.reject(Error('Invalid enhancement request.'));
   return new Promise((resolve,reject)=>{
    const id=crypto.randomUUID(),frame=document.createElement('iframe');
-   frame.title='Perchance text provider';frame.src=config.url;frame.style.cssText='display:block;width:100%;height:100px;border:0;border-radius:6px;';
+   frame.title='Perchance text provider';frame.src=config.url;frame.style.cssText='display:block;width:100%;height:100px;border:0;border-radius:6px;';frame.tabIndex=-1;
    let sent=false,done=false,poll=null,timeout=null;
    const finish=(error,value)=>{
     if(done)return;done=true;clearInterval(poll);clearTimeout(timeout);window.removeEventListener('message',receive);frame.remove();mount.hidden=true;current=null;
