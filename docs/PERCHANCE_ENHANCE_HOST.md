@@ -67,4 +67,4 @@ ai = {import:ai-text-plugin}
 
 ## Test
 
-Save and reload the generator. Check the heading says diagnostic 3. Open https://ndivia.github.io/endy-idea-studio-dev/?diag=3 then Enhance. Client status must initially show diagnostic 3. If failure persists report Origin, Context, Opener, Top opener, AI and Requests. Test browser behavior before declaring integration ready.
+Save and reload the generator. Check the heading says diagnostic 3. Open https://ndivia.github.io/endy-idea-studio/?diag=3 then Enhance. Client status must initially show diagnostic 3. If failure persists report Origin, Context, Opener, Top opener, AI and Requests. Test browser behavior before declaring integration ready.

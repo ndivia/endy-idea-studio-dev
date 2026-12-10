@@ -1,10 +1,11 @@
 import {loadData} from './core/loader.js';
-import {createEnhanceProvider} from './core/enhance-provider.js?v=diag3';
+import {createRuntimeProvider} from './core/runtime-provider.js?v=hybrid1';
 import {generateScene,familyOptions} from './core/scene-engine.js';
 import {randomSeed} from './core/randomizer.js';
-import {VERSION,TYPES,LABELS,RATIOS,FRAMES,CAMERAS,LIGHTS,COLORS,BACKGROUNDS,createIdea,addSlot,removeSlot,updateSlot,setFrame,setRatio,defaultSlotY,setBackground,fromGenerated,compileIdea,serializeIdea,parseIdea,ENHANCE_SCOPES,ENHANCE_GENRES,ENHANCE_DETAILS,buildEnhanceInstruction,applyEnhancedIdea} from './core/visual-studio.js';
+import {VERSION,TYPES,LABELS,RATIOS,FRAMES,CAMERAS,LIGHTS,COLORS,BACKGROUNDS,createIdea,addSlot,removeSlot,updateSlot,setFrame,setRatio,defaultSlotY,setBackground,fromGenerated,compileIdea,serializeIdea,parseIdea,ENHANCE_SCOPES,ENHANCE_GENRES,ENHANCE_DETAILS,buildEnhanceInstruction,applyEnhancedIdea,buildEnrichInstruction} from './core/visual-studio.js?v=enrich1';
 const $=id=>document.getElementById(id);
-let data,idea=createIdea(),active=idea.director.slots[0].id,drag=null;
+let data,idea=createIdea(),active=idea.director.slots[0].id,drag=null,emptyTap=null,picker=null;
+let enhanceRefresh=()=>{},enrichRefresh=()=>{};
 const svg=$('canvas'),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const notify=s=>{$('warning').textContent=s||'';};
 function action(fn){try{fn();notify('');}catch(e){notify(e.message);}}
@@ -33,12 +34,33 @@ function lightMarkup(light,W,H){
  const x=W*p[0],y=H*p[1],r=Math.min(W,H)*.035;
  return '<g fill="#f3d996" stroke="#f3d996" pointer-events="none"><circle cx="'+x+'" cy="'+y+'" r="'+r+'"/><path d="M'+x+' '+y+' L'+W*.5+' '+H*.5+'" stroke-dasharray="5 5" stroke-width="1.5" opacity=".8"/></g>';
 }
+const PICKERS={backgrounds:'Background',frames:'Framing',cameras:'Camera',lights:'Lighting',ratios:'Preview proportions'};
+function restorePicker(){
+ if(!picker)return;const {content,placeholder,trigger}=picker;picker=null;
+ placeholder.replaceWith(content);
+ if(trigger?.isConnected)trigger.focus({preventScroll:true});
+}
+function closePicker(){const dialog=$('canvasPicker');if(dialog.open)dialog.close();restorePicker();}
+function openPicker(id,trigger){
+ if(!Object.hasOwn(PICKERS,id))return;
+ if(picker)closePicker();
+ const dialog=$('canvasPicker'),content=$(id).closest('.preset-content');
+ const placeholder=document.createComment('canvas picker content');
+ content.before(placeholder);picker={id,content,placeholder,trigger};
+ $('canvasPickerTitle').textContent=PICKERS[id];$('canvasPickerBody').append(content);
+ try{dialog.showModal();}catch(e){restorePicker();notify('Picker unavailable. Use the Visual Director panel.');}
+}
+function selectPreset(id,apply){apply();render();if(picker?.id===id)closePicker();}
+$('canvasPickerClose').onclick=closePicker;
+$('canvasPicker').addEventListener('close',()=>{if(!$('canvasPicker').open)restorePicker();});
+$('canvasPicker').addEventListener('click',e=>{if(e.target===$('canvasPicker')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePicker();}});
+for(const b of document.querySelectorAll('[data-canvas-tool]'))b.onclick=()=>openPicker(b.dataset.canvasTool,b);
 function buildPresets(){
- for(const ratio of RATIOS){const [w,h]=ratio.split(':').map(Number),scale=Math.min(96/w,66/h),W=w*scale,H=h*scale;thumb('ratios',ratio,ratio,rect((120-W)/2,(80-H)/2,W,H,'#647586','rx="3" stroke="#c3cdd5"'),()=>{idea=setRatio(idea,ratio);render();});}
- for(const f of FRAMES){const k=f.size/100*.8,cy=defaultSlotY(f.size)*.8;thumb('frames',f.id,f.name,rect(0,0,120,80,'#364452','rx="4"')+'<g transform="translate(60 '+cy+') scale('+k+')">'+glyph('human','#c7cdd3','#39414c')+'</g>',()=>{idea=setFrame(idea,f.id);render();});}
- for(const b of BACKGROUNDS)thumb('backgrounds',b.id,b.name,background(b,120,80,'preset-'+b.id),()=>{idea=setBackground(idea,b.id);render();});
- for(const c of CAMERAS){const pos={'Eye level':40,'Low angle':58,'High angle':18,'Overhead':7}[c];thumb('cameras',c,c,rect(0,0,120,80,'#333e49')+'<circle cx="77" cy="40" r="13" fill="#a8b8c5"/><path d="M15 '+pos+' L77 40" stroke="#e4bd7d" stroke-width="2" stroke-dasharray="4 3"/><rect x="7" y="'+(pos-6)+'" width="16" height="12" rx="2" fill="#e4bd7d"/>',()=>{idea.director.camera=c;render();});}
- for(const l of LIGHTS)thumb('lights',l,l,rect(0,0,120,80,'#303a45')+'<circle cx="60" cy="40" r="19" fill="#9ba8b5"/>'+lightMarkup(l,120,80),()=>{idea.director.light=l;render();});
+ for(const ratio of RATIOS){const [w,h]=ratio.split(':').map(Number),scale=Math.min(96/w,66/h),W=w*scale,H=h*scale;thumb('ratios',ratio,ratio,rect((120-W)/2,(80-H)/2,W,H,'#647586','rx="3" stroke="#c3cdd5"'),()=>selectPreset('ratios',()=>{idea=setRatio(idea,ratio);}));}
+ for(const f of FRAMES){const k=f.size/100*.8,cy=defaultSlotY(f.size)*.8;thumb('frames',f.id,f.name,rect(0,0,120,80,'#364452','rx="4"')+'<g transform="translate(60 '+cy+') scale('+k+')">'+glyph('human','#c7cdd3','#39414c')+'</g>',()=>selectPreset('frames',()=>{idea=setFrame(idea,f.id);}));}
+ for(const b of BACKGROUNDS)thumb('backgrounds',b.id,b.name,background(b,120,80,'preset-'+b.id),()=>selectPreset('backgrounds',()=>{idea=setBackground(idea,b.id);}));
+ for(const c of CAMERAS){const pos={'Eye level':40,'Low angle':58,'High angle':18,'Overhead':7}[c];thumb('cameras',c,c,rect(0,0,120,80,'#333e49')+'<circle cx="77" cy="40" r="13" fill="#a8b8c5"/><path d="M15 '+pos+' L77 40" stroke="#e4bd7d" stroke-width="2" stroke-dasharray="4 3"/><rect x="7" y="'+(pos-6)+'" width="16" height="12" rx="2" fill="#e4bd7d"/>',()=>selectPreset('cameras',()=>{idea.director.camera=c;}));}
+ for(const l of LIGHTS)thumb('lights',l,l,rect(0,0,120,80,'#303a45')+'<circle cx="60" cy="40" r="19" fill="#9ba8b5"/>'+lightMarkup(l,120,80),()=>selectPreset('lights',()=>{idea.director.light=l;}));
  for(const [name,color] of COLORS)for(const k of [1,2]){const b=button('',()=>{idea.director.background[k===1?'a':'b']=color;render();});b.style.background=color;b.dataset.key=color;b.title=name;b.setAttribute('aria-label',name);$('swatches'+k).append(b);}
  for(const t of TYPES)$('slotType').append(new Option(LABELS[t],t));
  for(let i=0;i<9;i++){const x=[17,50,83][i%3],y=[17,50,83][Math.floor(i/3)];const b=button(['↖','↑','↗','←','•','→','↙','↓','↘'][i],()=>move(x,y));b.setAttribute('aria-label','Place slot at '+['upper left','upper center','upper right','middle left','center','middle right','lower left','lower center','lower right'][i]);$('moveGrid').append(b);}
@@ -49,17 +71,33 @@ function renderCanvas(){const d=idea.director,[W,H]=dim();svg.setAttribute('view
  if(d.collective&&d.background.kind==='environment')m+='<g pointer-events="none"><rect x="'+W*.12+'" y="'+H*.12+'" width="'+W*.76+'" height="'+H*.17+'" rx="6" fill="#334955" fill-opacity=".4" stroke="#b9d1da" stroke-dasharray="5 4"/><text x="'+W*.5+'" y="'+H*.22+'" text-anchor="middle" fill="#fff" font-size="12">Collective</text></g>';
  const depth={'Background':0,'Middle ground':1,'Foreground':2};const ordered=[...d.slots].sort((a,b)=>depth[a.depth]-depth[b.depth]||Number(a.id===active)-Number(b.id===active));
  for(const s of ordered){const x=s.x/100*W,y=s.y/100*H,k=s.size/100*H/100,selected=s.id===active,fill=selected?'#e4be7e':'#c3cfd9',stroke='#26323d';const tagX= Math.max(19,Math.min(W-19,x)),tagY=Math.max(14,Math.min(H-8,y+Math.min(s.size/100*H*.52,H*.35)+13));m+='<g data-slot="'+s.id+'" style="cursor:grab"><g transform="translate('+x+' '+y+') scale('+k+')"><rect x="-29" y="-52" width="58" height="104" rx="3" fill="transparent" stroke="'+fill+'" stroke-width="'+(1.5/k)+'" stroke-dasharray="'+(4/k)+' '+(3/k)+'"/>'+glyph(s.type,fill,stroke)+'</g><rect x="'+(tagX-18)+'" y="'+(tagY-11)+'" width="36" height="16" rx="4" fill="#18202c"/><text x="'+tagX+'" y="'+tagY+'" font-size="11" fill="'+fill+'" font-weight="700" text-anchor="middle">'+s.id+'</text></g>';}
- m+=lightMarkup(d.light,W,H);svg.innerHTML=m;
+ m+='<g pointer-events="none">'+lightMarkup(d.light,W,H)+'</g>';svg.innerHTML=m;
 }
 function renderSlots(){const d=idea.director;$('slots').replaceChildren(...d.slots.map(s=>{const b=button(s.id+' · '+LABELS[s.type],()=>{active=s.id;render();});b.setAttribute('aria-pressed',String(active===s.id));return b;}));const s=d.slots.find(s=>s.id===active);$('slotEditor').hidden=!s;$('add').disabled=d.slots.length>=5;$('slotCount').textContent=d.slots.length+' / 5 subjects';$('slotSummary').textContent=s?s.id+' · Subject details':'Subject details';$('remove').disabled=!s;$('clearGroup').hidden=!d.collective;if(s){$('slotType').value=s.type;$('depth').value=s.depth;$('size').value=s.size;$('sizeValue').value=Math.round(s.size)+'%';$('action').value=s.action;}else active=null;}
-function renderPrompt(){try{$('prompt').value=compileIdea(idea);}catch(e){notify(e.message);}}
-function render(){const d=idea.director,n=idea.narrative;renderCanvas();renderSlots();for(const [id,v] of [['ratios',d.ratio],['frames',d.frame],['backgrounds',d.background.id],['cameras',d.camera],['lights',d.light],['swatches1',d.background.a],['swatches2',d.background.b]])selection(id,v);$('ratioValue').textContent=d.ratio;$('frameValue').textContent=FRAMES.find(f=>f.id===d.frame)?.name??d.frame;$('backgroundValue').textContent=BACKGROUNDS.find(b=>b.id===d.background.id)?.name??d.background.name;$('cameraValue').textContent=d.camera;$('lightValue').textContent=d.light;$('colorControls').hidden=d.background.kind==='environment';$('secondaryColors').hidden=d.background.kind==='solid';$('color1').value=d.background.a;$('color2').value=d.background.b;$('narrativeSummary').textContent=n.environment.length?n.environment.join(' · ')+(n.trace?' · '+n.trace:''):'No narrative generated. Start with a simple background or generate an idea.';renderWorldReference();$('canvasHint').textContent=d.background.kind==='environment'?'Drag a slot or click to move it. Environment preview is schematic.':'Drag a slot or click to move it. Narrative environment and contextual actions are excluded from simple backgrounds.';renderPrompt();}
+function renderPrompt(){try{$('prompt').value=compileIdea(idea);}catch(e){notify(e.message);}enrichRefresh();}
+function render(){const d=idea.director,n=idea.narrative;renderCanvas();renderSlots();for(const [id,v] of [['ratios',d.ratio],['frames',d.frame],['backgrounds',d.background.id],['cameras',d.camera],['lights',d.light],['swatches1',d.background.a],['swatches2',d.background.b]])selection(id,v);$('ratioValue').textContent=d.ratio;$('canvasRatio').textContent=d.ratio;$('frameValue').textContent=FRAMES.find(f=>f.id===d.frame)?.name??d.frame;$('backgroundValue').textContent=BACKGROUNDS.find(b=>b.id===d.background.id)?.name??d.background.name;$('cameraValue').textContent=d.camera;$('lightValue').textContent=d.light;$('colorControls').hidden=d.background.kind==='environment';$('secondaryColors').hidden=d.background.kind==='solid';$('color1').value=d.background.a;$('color2').value=d.background.b;$('narrativeSummary').textContent=n.environment.length?n.environment.join(' · ')+(n.trace?' · '+n.trace:''):'No narrative generated. Start with a simple background or generate an idea.';renderWorldReference();$('canvasHint').textContent=d.background.kind==='environment'?'Tap background to edit · drag a subject to move it. Environment preview is schematic.':'Tap background to edit · drag a subject to move it. Simple backgrounds exclude narrative environment and contextual actions.';renderPrompt();enhanceRefresh();}
 function patch(p){if(active)action(()=>{idea=updateSlot(idea,active,p);render();});}
 function move(x,y){patch({x,y});}
 function coord(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const matrix=svg.getScreenCTM();if(!matrix)return null;const q=p.matrixTransform(matrix.inverse()),[W,H]=dim();return {x:q.x/W*100,y:q.y/H*100};}
-svg.addEventListener('pointerdown',e=>{if(e.button!==0||!idea.director.slots.length)return;const hit=e.target.closest('[data-slot]'),p=coord(e);if(!p)return;if(hit)active=hit.dataset.slot;if(!active)return;const s=idea.director.slots.find(s=>s.id===active);drag={id:e.pointerId,offsetX:hit?s.x-p.x:0,offsetY:hit?s.y-p.y:0};svg.setPointerCapture(e.pointerId);if(!hit)move(p.x,p.y);else render();e.preventDefault();});
-svg.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const p=coord(e);if(p)move(p.x+drag.offsetX,p.y+drag.offsetY);});
-for(const evt of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(evt,e=>{if(drag?.id===e.pointerId)drag=null;});
+svg.addEventListener('pointerdown',e=>{
+ if(e.button!==0||!e.isPrimary||drag||emptyTap)return;
+ const hit=e.target.closest('[data-slot]'),p=coord(e);if(!p)return;
+ if(!hit){
+  if(p.x<0||p.x>100||p.y<0||p.y>100)return;
+  emptyTap={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};svg.setPointerCapture(e.pointerId);e.preventDefault();return;
+ }
+ active=hit.dataset.slot;const s=idea.director.slots.find(s=>s.id===active);if(!s)return;
+ drag={id:e.pointerId,offsetX:s.x-p.x,offsetY:s.y-p.y};svg.setPointerCapture(e.pointerId);render();e.preventDefault();
+});
+svg.addEventListener('pointermove',e=>{
+ if(emptyTap?.id===e.pointerId&&Math.hypot(e.clientX-emptyTap.x,e.clientY-emptyTap.y)>10)emptyTap.moved=true;
+ if(!drag||drag.id!==e.pointerId)return;const p=coord(e);if(p)move(p.x+drag.offsetX,p.y+drag.offsetY);
+});
+svg.addEventListener('pointerup',e=>{
+ if(emptyTap?.id===e.pointerId){const tap=emptyTap;emptyTap=null;const p=coord(e);if(!tap.moved&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=10&&p&&p.x>=0&&p.x<=100&&p.y>=0&&p.y<=100)openPicker('backgrounds',svg);}
+ if(drag?.id===e.pointerId)drag=null;
+});
+for(const evt of ['pointercancel','lostpointercapture'])svg.addEventListener(evt,e=>{if(drag?.id===e.pointerId)drag=null;if(emptyTap?.id===e.pointerId)emptyTap=null;});
 svg.addEventListener('keydown',e=>{const v={ArrowLeft:[-2,0],ArrowRight:[2,0],ArrowUp:[0,-2],ArrowDown:[0,2]}[e.key];const s=idea.director.slots.find(s=>s.id===active);if(v&&s){e.preventDefault();move(s.x+v[0],s.y+v[1]);}});
 $('grid').onchange=renderCanvas;$('add').onclick=()=>action(()=>{idea=addSlot(idea);active=idea.director.slots.at(-1).id;render();});$('remove').onclick=()=>action(()=>{idea=removeSlot(idea,active);active=idea.director.slots[0]?.id??null;render();});$('clearGroup').onclick=()=>{idea.director.collective=null;render();};
 $('slotType').onchange=()=>patch({type:$('slotType').value});$('depth').onchange=()=>patch({depth:$('depth').value});$('size').oninput=()=>patch({size:Number($('size').value)});$('action').onchange=()=>patch({action:$('action').value});
@@ -80,7 +118,72 @@ $('load').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const f
 buildPresets();for(const section of document.querySelectorAll('.preset-section'))section.addEventListener('toggle',()=>{if(section.open)for(const other of document.querySelectorAll('.preset-section'))if(other!==section)other.open=false;});render();
 try{data=await loadData();for(const t of data.scenes)$('mode').append(new Option(t.label,t.id));for(const g of data.groups)$('group').append(new Option(g.label,g.id));syncFamilies();$('generate').disabled=false;$('status').textContent='Ready · '+VERSION;}catch(e){$('status').textContent='Visual Director ready';notify('Narrative libraries unavailable: '+e.message);}
 
-/* Enhancement preview — no external request or shared Bridge. */
+/* One native text service, two independent user-facing operations. */
+let aiOwner=null,aiStatus=()=>{};
+let sharedProvider;
+try{sharedProvider=createRuntimeProvider({onStatus:s=>aiStatus(s)});}
+catch{sharedProvider={available:false,cancel:()=>{},generate:()=>Promise.reject(Error('Invalid provider configuration.'))};}
+function textService(owner,onStatus){
+ return {
+  available:sharedProvider.available,kind:sharedProvider.kind,
+  generate(instruction,max){
+   if(aiOwner)return Promise.reject(Error('Another AI request is running. Finish or cancel it first.'));
+   aiOwner=owner;aiStatus=onStatus;
+   enhanceRefresh();enrichRefresh();
+   let request;
+   try{request=sharedProvider.generate(instruction,max);}catch(e){request=Promise.reject(e);}
+   return Promise.resolve(request).finally(()=>{
+    if(aiOwner===owner){aiOwner=null;aiStatus=()=>{};enhanceRefresh();enrichRefresh();}
+   });
+  },
+  cancel(){if(aiOwner===owner)sharedProvider.cancel();}
+ };
+}
+
+function initEnrich(){
+ const panel=$('enrichPanel'),status=$('enrichStatus'),result=$('enrichedPrompt');
+ let busy=false,source=null,epoch=0;
+ const provider=textService('enrich',s=>status.textContent=s);
+ const current=()=>compileIdea(idea);
+ function refresh(){
+  let original='';try{original=current();}catch{}
+  const stale=source!==null&&source!==original;
+  if(stale&&busy){epoch++;busy=false;provider.cancel();}
+  if(stale&&!panel.hidden)status.textContent='Original scene changed. Enrich again to refresh this result.';
+  $('enrich').disabled=busy||aiOwner==='custom'||!original.trim();
+  $('enrichCancel').hidden=!busy;
+  $('copyEnriched').disabled=busy||stale||!result.value.trim();
+  $('enrichOutput').hidden=!result.value.trim();
+ }
+ enrichRefresh=refresh;
+ $('enrich').onclick=async()=>{
+  panel.hidden=false;
+  try{
+   const nextSource=current(),instruction=buildEnrichInstruction(idea);
+   if(!provider.available)throw Error('AI service unavailable. The original prompt is still available.');
+   if(aiOwner)throw Error('Another AI request is running.');
+   if(source!==nextSource)result.value='';
+   source=nextSource;const attempt=++epoch;busy=true;refresh();
+   try{
+    const response=await provider.generate(instruction,1000);
+    if(attempt!==epoch||current()!==source)return;
+    result.value=response;status.textContent='Enriched result ready. Review before copying.';
+   }catch(e){if(attempt===epoch)status.textContent=e.message;}
+   finally{if(attempt===epoch){busy=false;refresh();}}
+  }catch(e){status.textContent=e.message;refresh();}
+ };
+ $('enrichCancel').onclick=()=>{epoch++;provider.cancel();busy=false;status.textContent='Enrichment cancelled. Original retained.';refresh();};
+ $('enrichDismiss').onclick=()=>{if(busy){epoch++;provider.cancel();busy=false;}panel.hidden=true;source=null;result.value='';status.textContent='';refresh();};
+ result.addEventListener('input',refresh);
+ $('copyEnriched').onclick=async()=>{
+  if(busy||source!==current()||!result.value.trim())return;
+  try{await navigator.clipboard.writeText(result.value);status.textContent='Enriched prompt copied.';}
+  catch{result.focus();result.select();status.textContent='Clipboard unavailable: enriched text selected.';}
+ };
+ refresh();
+}
+
+/* Enhancement — independent text service; no shared Bridge. */
 function initEnhance(){
  const panel=$('enhancePanel');if(!panel)return; // safe during a staggered deployment
  const scope=$('enhanceScope'),input=$('enhanceInput'),result=$('enhanceResult'),genre=$('enhanceGenre'),detail=$('enhanceDetail'),instruction=$('enhanceInstruction'),status=$('enhanceStatus');
@@ -89,10 +192,10 @@ function initEnhance(){
  for(const d of ENHANCE_DETAILS)detail.append(new Option(d,d));
  detail.value='Standard';
  let prepared=null,previous=null,busy=false,epoch=0;
- let provider;try{provider=createEnhanceProvider({onStatus:s=>status.textContent=s});}catch{provider={available:false,cancel:()=>{},generate:()=>Promise.reject(Error('Invalid provider configuration.'))};}
- $('enhanceProviderNote').textContent=provider.available?'Perchance opens a small service window and returns the description here. Review it before Apply.':'Manual generation remains available.';
+ const provider=textService('custom',s=>status.textContent=s);
+ $('enhanceProviderNote').textContent=provider.available?(provider.kind==='native'?'Native Perchance AI · generation stays in this page. Review the result before Apply.':'Perchance opens a small service window and returns the description here. Review it before Apply.'):'Manual generation remains available.';
  $('enhancePrepare').textContent=provider.available?'✦ Enhance':'✦ Prepare enhancement';
- const opts=()=>({scope:scope.value,input:input.value,genre:genre.value,detail:detail.value,subjectType:idea.director.slots.find(s=>s.id===active)?.type});
+ const opts=()=>({scope:scope.value,input:input.value,genre:genre.value,detail:detail.value,subjectType:scope.value==='action'?idea.director.slots.find(s=>s.id===active)?.type:undefined});
  const signature=(x,id)=>JSON.stringify([x,id]);
  function refresh(){
    const selected=ENHANCE_SCOPES.find(s=>s.id===scope.value),isAction=selected?.target==='action';
@@ -100,7 +203,7 @@ function initEnhance(){
    if(busy&&prepared&&prepared.signature!==signature(current,targetId)){epoch++;provider.cancel('Selection changed.');busy=false;status.textContent='Selection changed. Generate again.';}
    const max=isAction?240:1000;result.maxLength=max;
    $('enhanceLength').textContent=result.value.length+' / '+max;
-   $('enhancePrepare').disabled=busy||!input.value.trim()||(isAction&&!current.subjectType);
+   $('enhancePrepare').disabled=busy||aiOwner==='enrich'||!input.value.trim()||(isAction&&!current.subjectType);
    $('enhanceRegenerate').disabled=$('enhancePrepare').disabled;
    $('enhanceCancel').hidden=!busy;
    $('enhanceApply').disabled=busy||!result.value.trim()||result.value.trim().length>max||!input.value.trim()||(isAction&&!current.subjectType)||!!(prepared&&prepared.signature!==signature(current,targetId));
@@ -152,6 +255,9 @@ function initEnhance(){
  // Rendering may change the selected slot. Refresh only, never discard edits implicitly.
  panel.addEventListener('toggle',refresh);
  document.addEventListener('click',()=>{if(panel.open)refresh();});
+ enhanceRefresh=refresh;
  refresh();
 }
 initEnhance();
+initEnrich();
+const runtimeLabel=document.getElementById('runtimeLabel');if(runtimeLabel)runtimeLabel.textContent=sharedProvider.kind==='native'?'Native Perchance · DEV':'Standalone · DEV';
